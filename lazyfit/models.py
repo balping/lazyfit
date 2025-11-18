@@ -476,10 +476,10 @@ def _bounds_rabi(x, y):
 rabi = LazyFitModel('rabi', _func_rabi, _guess_rabi, _bounds_rabi, 'A*sin((x/x_pi)*pi/2)^2+B')
 
 ###########################################
-# Unnormalised gaussian
+# Unnormalised gaussian with sigma
 ###########################################
 
-def _func_gaussian(x, A, x0, s, B):
+def _func_gaussian_sigma(x, A, x0, s, B):
 	"""Gaussian peak plus constant bakground
 	A * np.exp(-(x-x0)**2/(2*s**2)) + B
 
@@ -492,11 +492,11 @@ def _func_gaussian(x, A, x0, s, B):
 	"""
 	return A * np.exp(-(x-x0)**2/(2*s**2)) + B
 
-def _guess_gaussian(x, y):
+def _guess_gaussian_sigma(x, y):
 	A, x0, FWHM, B =  peak_finder(x, y)
 	return [A, x0, FWHM/2.35, B]  # convert FWHM to standard deviation
 
-def _bounds_gaussian(x, y):
+def _bounds_gaussian_sigma(x, y):
 	# assume peak to be withing x data, define sigma to be positive
 	lb = [-inf, np.min(x), 0, -inf]
 	ub = [inf, np.max(x), inf, inf]
@@ -506,7 +506,37 @@ def _fwhm_gaussian(fit):
 	'''Return fwhm and error on fwhm for Gaussian distribution'''
 	return utility.sigma_to_FWHM(fit.params_dict['s']), utility.sigma_to_FWHM(fit.errors_dict['s'])
 
-gaussian = LazyFitModel('gaussian', _func_gaussian, _guess_gaussian, _bounds_gaussian, 'A*exp(-(x-x0)^2/(2*s^2)) + B' , fwhm=_fwhm_gaussian)
+gaussian = LazyFitModel('gaussian_sigma', _func_gaussian_sigma, _guess_gaussian_sigma, _bounds_gaussian_sigma, 'A*exp(-(x-x0)^2/(2*s^2)) + B' , fwhm=_fwhm_gaussian)
+
+###########################################
+# Unnormalised gaussian
+###########################################
+
+def _func_gaussian(x, A, x0, FWHM, B):
+	"""Gaussian peak plus constant bakground
+	A * 2**(-4*(x-x0)**2/(FWHM**2)) + B
+
+	Parameters:
+	x		xdata
+	A		peak amplitude
+	x0		peak position
+	FWHM	Full width at half maximum
+	B		constant background
+	"""
+	return A * 2**(-4*(x-x0)**2/(FWHM**2)) + B
+
+def _guess_gaussian(x, y):
+	A, x0, FWHM, B =  peak_finder(x, y)
+	return [A, x0, FWHM, B]
+
+def _bounds_gaussian(x, y):
+	# assume peak to be withing x data, define FWHM to be positive
+	lb = [-inf, np.min(x), 0, -inf]
+	ub = [inf, np.max(x), inf, inf]
+	return lb, ub
+
+
+gaussian = LazyFitModel('gaussian', _func_gaussian, _guess_gaussian, _bounds_gaussian, 'A*2^(-4*(x-x0)^2/(FWHM^2)) + B')
 
 ###########################################
 # Normalised gaussian
@@ -731,32 +761,32 @@ logpulse = LazyFitModel('logpulse', _func_logpulse, _guess_logpulse, _bounds_log
 # Dual gaussian
 ###########################################
 
-def _func_dualgaussian(x, A1, x1, s1, A2, x2, s2, B):
+def _func_dualgaussian(x, A1, x1, FWHM1, A2, x2, FWHM2, B):
 	"""Sum of two Gaussians and a constant background
 
 	Parameters:
 	x		xdata
 	A1		amplitude of first Gaussian
 	x1		position of first Gaussian
-	s1		standard deviation of first Gaussian
+	FWHM1	Full width at half maximum of first Gaussian
 	A2		amplitude of second Gaussian
 	x2		position of second Gaussian
-	s2		standard deviation of second Gaussian
+	FWHM2	Full width at half maximum of second Gaussian
 	B		constant background
 	"""
-	return A1 * np.exp(-(x-x1)**2/(2*s1**2)) + A2 * np.exp(-(x-x2)**2/(2*s2**2)) + B
+	return A1 * 2**(-4*(x-x1)**2/(FWHM1**2)) + A2 * 2**(-4*(x-x2)**2/(FWHM2**2)) + B
 
 def _guess_dualgaussian(x, y):
 	A1, x1, FWHM1, A2, x2, FWHM2, B = find_2peaks(x,y)
-	return [A1, x1, FWHM1/2.35, A2, x2, FWHM2/2.35, B]  # convert FWHM to standard deviation
+	return [A1, x1, FWHM1, A2, x2, FWHM2, B]
 
 def _bounds_dualgaussian(x, y):
-	# assume peak to be withing x data, define sigma to be positive
+	# assume peak to be withing x data, define FWHM to be positive
 	lb = [-inf, np.min(x), 0, -inf, np.min(x), 0, -inf]
 	ub = [inf, np.max(x), inf, inf, np.max(x), inf, inf]
 	return lb, ub
 
-dualgaussian = LazyFitModel('dualgaussian', _func_dualgaussian, _guess_dualgaussian, _bounds_dualgaussian, 'A1*Norm(x;x1,s1)+A2*Norm(x;x2,s2)+B')
+dualgaussian = LazyFitModel('dualgaussian', _func_dualgaussian, _guess_dualgaussian, _bounds_dualgaussian, 'A1 * 2^(-4*(x-x1)^2/(FWHM1^2)) + A2 * 2^(-4*(x-x2)^2/(FWHM2^2)) + B')
 
 ###########################################
 # Dual lorentz
@@ -772,7 +802,7 @@ def _func_duallorentz(x, A1, x1, FWHM1, A2, x2, FWHM2, B):
 	FWHM1	full width half maximum of first Lorentzian
 	A2		amplitude of second Lorentzian
 	x2		position of second Lorentzian
-	FWHM2	full width half maximum of first Lorentzian
+	FWHM2	full width half maximum of second Lorentzian
 	B		constant background
 	"""
 	return A1/(1+(x-x1)**2/(FWHM1/2)**2) + A2/(1+(x-x2)**2/(FWHM2/2)**2) + B
