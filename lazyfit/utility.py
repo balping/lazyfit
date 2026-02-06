@@ -1,6 +1,7 @@
 from scipy.fft import fft, fftfreq
 import numpy as np
 import math as m
+from uncertainties import ufloat
 
 EPSILON = 1E-20 # tiny offset applied to fit limits when fixing a paramter
 
@@ -24,6 +25,8 @@ def format_error(y, dy, version=2):
 
 	By convention, errors are reported with two significant digits
 	"""
+
+	return "{:.S}".format(ufloat(y,dy))
 
 	# this is surprisingly hard to implement
 

@@ -8,6 +8,7 @@ import lazyfit.utility as utility
 import textwrap
 from lazyfit.findmodel import find_model
 import inspect
+from uncertainties import ufloat
 
 def fit(fittype, x, y, dy=None, guess=None, bounds=None, fix={}, verbose=False, options={}):
     """Provides a short cut to creating a Wrapper object and calling fit()"""
@@ -101,10 +102,11 @@ class Wrapper:
         self.errors = np.sqrt(np.diag(self.COVB))
 
         # also save fit paramters and errors as dicts
-        self.params_dict, self.errors_dict = {}, {}
+        self.params_dict, self.errors_dict, self.dparams_dict = {}, {}, {}
         for i, var in enumerate(self.fitvars):
             self.params_dict[var] = float(self.params[i]) # convert from np.array to python float
             self.errors_dict[var] = float(self.errors[i]) # convert from np.array to python float
+            self.dparams_dict[var] = ufloat(float(self.params[i]), float(self.errors[i]))
 
     def get_chi2(self):
         return np.sum((self.y - self.predict(self.x)) ** 2 / self.dy ** 2)
@@ -134,7 +136,7 @@ class Wrapper:
         return self.model.risetime(self, *args, **kwargs)
 
     def plot(self, N=200, print_params=True, plot_guess=False, logy=False, logx=False, plot_residuals=False, figsize=(8,4), marker='o',
-             xlabel='', ylabel='', xlim=None, ylim=None):
+             xlabel='', ylabel='', xlim=None, ylim=None, fig=None):
         '''Plot the data and the fit.
         
         Kwargs:
@@ -150,15 +152,17 @@ class Wrapper:
         ylabel          (string) y-axis label
         xlim            (tupple) x-axis limits for plotting. Envokes plt.xlim()
         ylim            (tupple) y-axis limits for plotting. Envokes plt.ylim()
+        fig             plot on an already existing fig object instead of creating one
         '''
 
-        fig = plt.figure(figsize=figsize)
+        if fig is None:
+            fig = plt.figure(figsize=figsize)
 
         # determine plot layout. Use a 3x3 grid. Plot is first 2 colums and all rows in the absence of residuals plot or first two rows in case of residual plot
         if plot_residuals:
-            ax1 = plt.subplot2grid((3, 3), (0, 0), rowspan=2, colspan=2)
+            ax1 = plt.subplot2grid((3, 3), (0, 0), rowspan=2, colspan=2, fig=fig)
         else:
-            ax1 = plt.subplot2grid((3, 3), (0, 0), rowspan=3, colspan=2)
+            ax1 = plt.subplot2grid((3, 3), (0, 0), rowspan=3, colspan=2, fig=fig)
 
         # plot data
         if self.has_dy:
@@ -193,7 +197,7 @@ class Wrapper:
 
         # plot residuals in subplot
         if plot_residuals:
-            ax2 = plt.subplot2grid((3, 3), (2, 0), colspan=2)
+            ax2 = plt.subplot2grid((3, 3), (2, 0), colspan=2, fig=fig)
             if self.has_dy:
                 ax2.errorbar(self.x, self.y - self.predict(self.x), self.dy, label='Data', zorder=0, color='tab:blue', fmt=marker)
             else:
@@ -212,7 +216,7 @@ class Wrapper:
 
         # print list of fitting parameters
         if print_params:
-            ax3 = plt.subplot2grid((3, 3), (0, 2), rowspan=3)
+            ax3 = plt.subplot2grid((3, 3), (0, 2), rowspan=3, fig=fig)
             ax3.axis('off') # remove axis
 
             # print model name

@@ -498,7 +498,7 @@ def _guess_gaussian_sigma(x, y):
 
 def _bounds_gaussian_sigma(x, y):
 	# assume peak to be withing x data, define sigma to be positive
-	lb = [-inf, np.min(x), 0, -inf]
+	lb = [0, np.min(x), 0, -inf]
 	ub = [inf, np.max(x), inf, inf]
 	return lb, ub
 
