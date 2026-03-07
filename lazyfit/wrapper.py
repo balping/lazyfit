@@ -65,11 +65,18 @@ class Wrapper:
         self.n_DOF = len(self.x) - len(self.fitvars)
 
         # generate guess
+        if 'fix' in inspect.getfullargspec(self.model.guess).args: # there are a few edge cases where you need to fix some of the fitting parameters to estimate the remaining ones, in which we supply the fix dictionary
+            auto_guess = self.model.guess(self.x, self.y, self.fix)
+        else:
+            auto_guess = self.model.guess(self.x, self.y)
         if guess is None:
-            if 'fix' in inspect.getfullargspec(self.model.guess).args: # there are a few edge cases where you need to fix some of the fitting parameters to estimate the remaining ones, in which we supply the fix dictionary
-                self.guess = self.model.guess(self.x, self.y, self.fix)
-            else:
-                self.guess = self.model.guess(self.x, self.y)
+            self.guess = auto_guess
+        elif isinstance(guess, dict):
+            # if guess is a dict, override only some of the automatic guesses
+            self.guess = auto_guess
+            for key, val in guess.items():
+                ind = self.fitvars.index(key)
+                self.guess[ind] = val
         else:
             self.guess = guess
 
