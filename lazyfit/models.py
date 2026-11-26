@@ -573,24 +573,24 @@ normgaussian = LazyFitModel('normgaussian', _func_normgaussian, _guess_normgauss
 # Rabi sinc
 ###########################################
 
-def _func_sinc(f, f0, Omega, pipulse_factor):
+def _func_sinc(f, A, f0, Omega, pipulse_factor):
     """
-    f0: resonance frequency, Omega: Rabi freq, pipulse_factor: length of the pulse used in units of pi pulse: Pi/sqrt(Omega^2 + Delta^2)
+    A: amplitude (account for dephasing), f0: resonance frequency, Omega: Rabi freq, pipulse_factor: length of the pulse used in units of pi pulse: Pi/sqrt(Omega^2 + Delta^2)
     """
     Delta = f - f0
-    return Omega**2 * np.sin(  (np.pi * pipulse_factor * np.sqrt(Delta**2 + Omega**2)) / (2 * np.abs(Omega) ) )**2 / (Delta**2 + Omega**2)
+    return (1-A)/2 + A * Omega**2 * np.sin(  (np.pi * pipulse_factor * np.sqrt(Delta**2 + Omega**2)) / (2 * np.abs(Omega) ) )**2 / (Delta**2 + Omega**2)
 
 
 def _guess_sinc(f,y):
 	A, x0, FWHM, B =  peak_finder(f, y)
-	return [x0, 0.020, 1.0]
+	return [1, x0, 0.020, 1.0]
 
 def _bounds_sinc(f, y):
-	lb = [ -np.inf,  0, 0     ]
-	up = [ np.inf, np.inf, np.inf]
+	lb = [ 0, -np.inf,  0, 0     ]
+	up = [ 1.2, np.inf, np.inf, np.inf]
 	return (lb,up)
 
-rabi_sinc = LazyFitModel('rabi_sinc', _func_sinc, _guess_sinc, _bounds_sinc,'Ω^2 * sin( π pipulse_factor sqrt( (f-f0)^2 + Ω^2 ) / (2Ω) ) / ((f-f0)^2 + Ω^2)')
+rabi_sinc = LazyFitModel('rabi_sinc', _func_sinc, _guess_sinc, _bounds_sinc,'(1-A)/2 + A * Ω^2 * sin( π pipulse_factor sqrt( (f-f0)^2 + Ω^2 ) / (2Ω) ) / ((f-f0)^2 + Ω^2)')
 
 ###########################################
 # linear
