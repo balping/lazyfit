@@ -298,16 +298,25 @@ def _func_sine(x, A, f, phi, B):
 	return A*np.sin(x*f*2*pi+phi)+B
 
 def _guess_sine(x,y):
-	B = np.mean(y)
-	A = np.sqrt(2)*np.std(y)
-	f, _ = utility.get_main_fourier_component(x,y)
-
-	# a robust phi estimate can be constructed by trying 8 different values, and calculating the inner product with the data
-	phi_list = np.arange(-pi, pi, pi / 4) # see note above on limits on phi
-	overlap = np.zeros(8)
-	for i, phi in enumerate(phi_list):
-		overlap[i] = np.sum((y - B) * _func_sine(x, 1, f, phi, 0))
-	phi = phi_list[np.argmax(overlap)]
+	# For fixed f the model A*sin(2pi f x + phi)+B is linear in (A cos(phi), A sin(phi), B),
+	# so the optimal remaining parameters follow from linear least squares. Scanning a grid
+	# of frequencies finer than the FFT resolution and keeping the lowest chi2 reliably lands
+	# in the correct basin, which a plain FFT argmax does not for short records (a wrong basin
+	# typically shows up as the phase converging to the +/-2pi bound with a huge chi2).
+	dt = np.mean(np.diff(np.sort(x)))
+	fs = np.linspace(0, 1/(2*dt), 400)
+	best = None
+	for f in fs:
+		s = np.sin(x*f*2*np.pi); c = np.cos(x*f*2*np.pi)
+		M = np.column_stack([s, c, np.ones_like(x)])
+		coef, *_ = np.linalg.lstsq(M, y, rcond=None)
+		r = M @ coef - y
+		chi2 = r @ r
+		if best is None or chi2 < best[0]:
+			best = (chi2, f, coef)
+	_, f, (a, b, B) = best
+	A = np.hypot(a, b)
+	phi = np.arctan2(b, a) # in -pi..pi, see note above on limits on phi
 	return [A, f, phi, B]
 
 def _bounds_sine(x, y):
