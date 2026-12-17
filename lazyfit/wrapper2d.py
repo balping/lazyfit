@@ -39,7 +39,7 @@ class Wrapper2d:
         else:
             if isinstance(dz, float) or isinstance(dz, int):
                 # assume this is a constant error
-                self.dz = np.ones((x.size, y.size)) * dz
+                self.dz = np.ones_like(self.z) * dz
             else:
                 self.dz = dz
             self.has_dz = True
