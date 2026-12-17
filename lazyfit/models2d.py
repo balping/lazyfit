@@ -50,7 +50,19 @@ def _func_gaussian2d(x, y, A, x0, y0, sx, sy, p, B):
 	p	linear correlation coeffecient
 	B	background"""
 
+	# the fit bounds allow sx and sy down to 0 and p up to +-1, and on these bounds
+	# the covariance matrix is singular, making scipy.stats.multivariate_normal
+	# raise a LinAlgError. floor the widths at a tiny fraction of the axis span, and
+	# add a small fraction of the mean variance to the diagonal of the covariance
+	# matrix, so that it stays strictly positive definite for any parameters the
+	# fitter may evaluate. both modifications are orders of magnitude below any
+	# physically meaningful scale and do not affect well-behaved fits
+	sx = np.clip(sx, 1e-12 * (np.max(x) - np.min(x)), None)
+	sy = np.clip(sy, 1e-12 * (np.max(y) - np.min(y)), None)
+	p = np.clip(p, -1, 1)
+
 	cov = np.array([[sx**2, sx*sy*p],[sx*sy*p, sy**2]]) # covariance matrix
+	cov = cov + 1e-8 * np.trace(cov) / 2 * np.eye(2)
 	xy = np.array([x.ravel(),y.ravel()]).transpose()
 
 	res =  A * scipy.stats.multivariate_normal.pdf(xy, mean=[x0,y0], cov=cov)/scipy.stats.multivariate_normal.pdf((0,0), mean=[0,0], cov=cov) + B
@@ -69,6 +81,15 @@ def _guess_gaussian2d(x, y, z):
 	# do the same for y
 	y_projec = np.sum(z, axis=1)
 	[_, y0, y_FWHM, _] = models.peak_finder(y, y_projec)
+
+	# peak_finder returns FWHM = 0 when the profile never drops below half maximum
+	# within the data range, e.g. when the peak is broader than the scanned axis.
+	# fall back to the full axis span in that case, as a zero width would give a
+	# singular covariance matrix in the fit model
+	if x_FWHM <= 0:
+		x_FWHM = np.max(x) - np.min(x)
+	if y_FWHM <= 0:
+		y_FWHM = np.max(y) - np.min(y)
 
 	return [A, x0, y0, x_FWHM/2.35, y_FWHM/2.35, 0, B]  # convert FWHM to standard deviation
 
