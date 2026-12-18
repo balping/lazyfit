@@ -105,8 +105,9 @@ class Wrapper2d:
         # create mesh grid versions of x and y, see eg. https://stackoverflow.com/questions/21566379/fitting-a-2d-gaussian-function-using-scipy-optimize-curve-fit-valueerror-and-m
         x_mesh, y_mesh = np.meshgrid(self.x, self.y)
 
-        # do the actual fit
-        self.fit_res = scipy.optimize.curve_fit(self.f_wrapper, (x_mesh, y_mesh), self.z.ravel(), self.guess, bounds=self.bounds, **options)
+        # do the actual fit, weighting by the data errors when they are available
+        sigma = self.dz.ravel() if self.has_dz else None
+        self.fit_res = scipy.optimize.curve_fit(self.f_wrapper, (x_mesh, y_mesh), self.z.ravel(), self.guess, sigma, bounds=self.bounds, **options)
 
         # save parameters and errors as arrays
         self.params = self.fit_res[0]
